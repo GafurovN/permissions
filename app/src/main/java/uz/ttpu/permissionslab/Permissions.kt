@@ -97,6 +97,34 @@ internal fun CameraScreen(activity: ComponentActivity) {
     if (settingsUnavailable) Text("App settings are unavailable on this device.")
 }
 
+@Composable
+internal fun OverlayScreen() {
+    val context = LocalContext.current
+    var canDraw by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var settingsUnavailable by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        canDraw = Settings.canDrawOverlays(context)
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Overlay permission", modifier = Modifier.weight(1f))
+        Switch(
+            checked = canDraw,
+            onCheckedChange = {
+                settingsUnavailable = !context.openAppSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+            },
+            modifier = Modifier.semantics { contentDescription = "Overlay permission" }
+        )
+    }
+    Text(if (canDraw) "Allowed" else "Off")
+    Text("Use the switch to manage this permission in Android Settings.")
+    if (settingsUnavailable) Text("Overlay settings are unavailable on this device.")
+}
+
 private fun Context.hasPermission(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
