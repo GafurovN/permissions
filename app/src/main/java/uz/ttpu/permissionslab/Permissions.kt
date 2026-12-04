@@ -125,6 +125,38 @@ internal fun OverlayScreen() {
     if (settingsUnavailable) Text("Overlay settings are unavailable on this device.")
 }
 
+private enum class LocationAccess(val label: String) {
+    Precise("precise"), Approximate("approximate"), None("none")
+}
+
+@Composable
+internal fun LocationScreen() {
+    val context = LocalContext.current
+    val fine = Manifest.permission.ACCESS_FINE_LOCATION
+    val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+    fun readAccess() = locationAccess(context.hasPermission(fine), context.hasPermission(coarse))
+
+    var access by remember { mutableStateOf(readAccess()) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        access = if (grants.isEmpty()) readAccess() else locationAccess(grants[fine] == true, grants[coarse] == true)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { access = readAccess() }
+
+    Text("Location access: ${access.label}")
+    Button(onClick = { request.launch(arrayOf(fine, coarse)) }) {
+        Text("Request location permission")
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Text("Choose “Only this time” to observe how a temporary grant expires.")
+    }
+}
+
+private fun locationAccess(fine: Boolean, coarse: Boolean) = when {
+    fine -> LocationAccess.Precise
+    coarse -> LocationAccess.Approximate
+    else -> LocationAccess.None
+}
+
 private fun Context.hasPermission(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
