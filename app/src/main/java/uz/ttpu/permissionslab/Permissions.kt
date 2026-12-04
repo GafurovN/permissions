@@ -1,0 +1,108 @@
+package uz.ttpu.permissionslab
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+
+private const val CAMERA_BLOCKED = "camera_blocked"
+
+@Composable
+internal fun CameraScreen(activity: ComponentActivity) {
+    val permission = Manifest.permission.CAMERA
+    val preferences = remember(activity) {
+        activity.getSharedPreferences("permission_lab", Context.MODE_PRIVATE)
+    }
+    var granted by remember { mutableStateOf(activity.hasPermission(permission)) }
+    var showRationale by remember {
+        mutableStateOf(activity.shouldShowRequestPermissionRationale(permission))
+    }
+    var blocked by remember { mutableStateOf(preferences.getBoolean(CAMERA_BLOCKED, false)) }
+    var settingsUnavailable by remember { mutableStateOf(false) }
+    var retryingAfterDenial by rememberSaveable { mutableStateOf(false) }
+
+    fun updateBlocked(value: Boolean) {
+        blocked = value
+        preferences.edit().putBoolean(CAMERA_BLOCKED, value).apply()
+    }
+
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val hadRationale = retryingAfterDenial
+        retryingAfterDenial = false
+        granted = activity.hasPermission(permission)
+        showRationale = activity.shouldShowRequestPermissionRationale(permission)
+        if (granted || showRationale) {
+            updateBlocked(false)
+        } else if (hadRationale) {
+            updateBlocked(true)
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = activity.hasPermission(permission)
+        showRationale = activity.shouldShowRequestPermissionRationale(permission)
+        if (blocked && (granted || showRationale)) updateBlocked(false)
+    }
+
+    when {
+        granted -> Text("Camera permission granted.")
+        showRationale -> {
+            Text("Camera permission was denied. Allow it to complete this exercise.")
+            Button(onClick = {
+                retryingAfterDenial = true
+                request.launch(permission)
+            }) { Text("Request again") }
+        }
+        blocked -> {
+            Text("Camera permission is off. You can grant it in App settings.")
+            Button(onClick = {
+                settingsUnavailable = !activity.openAppSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            }) { Text("Open Settings") }
+        }
+        else -> {
+            Text("Camera permission has not been granted.")
+            Button(onClick = { request.launch(permission) }) { Text("Request camera permission") }
+        }
+    }
+    if (settingsUnavailable) Text("App settings are unavailable on this device.")
+}
+
+private fun Context.hasPermission(permission: String) =
+    ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.openAppSettings(action: String): Boolean = try {
+    startActivity(Intent(action, "package:$packageName".toUri()))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}

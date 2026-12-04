@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Screen(val title: String) {
     Home("Permissions Lab"),
+    Camera("Camera"),
 }
 
 @Composable
@@ -77,6 +78,7 @@ private fun PermissionsLab(activity: ComponentActivity) {
                             }
                         }
                     }
+                    Screen.Camera -> CameraScreen(activity)
                 }
             }
         }
