@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
 private const val CAMERA_BLOCKED = "camera_blocked"
+private const val NOTIFICATION_CHANNEL = "permission_lab_test"
 
 @Composable
 internal fun CameraScreen(activity: ComponentActivity) {
@@ -155,6 +156,63 @@ private fun locationAccess(fine: Boolean, coarse: Boolean) = when {
     fine -> LocationAccess.Precise
     coarse -> LocationAccess.Approximate
     else -> LocationAccess.None
+}
+
+@Composable
+internal fun NotificationsScreen() {
+    val context = LocalContext.current
+    val requiresPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    var result by remember { mutableStateOf<String?>(null) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        result = if (granted) context.sendTestNotification() else "Notification permission denied."
+    }
+    Text(if (requiresPermission) "Android may ask for notification permission." else "This Android version uses system notification settings.")
+    Button(onClick = {
+        if (requiresPermission && !context.hasPermission(permission)) {
+            request.launch(permission)
+        } else {
+            result = context.sendTestNotification()
+        }
+    }) {
+        Text("Send test notification")
+    }
+    result?.let { Text(it) }
+}
+
+private fun Context.sendTestNotification(): String {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !hasPermission(Manifest.permission.POST_NOTIFICATIONS)
+    ) {
+        return "Notification permission denied."
+    }
+
+    val manager = getSystemService(NotificationManager::class.java)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+            NotificationChannel(NOTIFICATION_CHANNEL, "Lab tests", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        if (manager.getNotificationChannel(NOTIFICATION_CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) {
+            return "The Lab tests channel is off in Settings."
+        }
+    }
+
+    val notifications = NotificationManagerCompat.from(this)
+    if (!notifications.areNotificationsEnabled()) return "Notifications are off in Settings."
+
+    val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("Permissions Lab")
+        .setContentText("Your test notification arrived.")
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setAutoCancel(true)
+        .build()
+    return try {
+        notifications.notify(1, notification)
+        "Test notification sent."
+    } catch (_: SecurityException) {
+        "Android blocked the test notification."
+    }
 }
 
 private fun Context.hasPermission(permission: String) =

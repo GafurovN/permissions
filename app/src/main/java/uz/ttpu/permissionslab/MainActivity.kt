@@ -47,6 +47,7 @@ private enum class Screen(val title: String) {
     Camera("Camera"),
     Overlay("Display over other apps"),
     Location("Location"),
+    Notifications("Notifications")
 }
 
 @Composable
@@ -83,6 +84,7 @@ private fun PermissionsLab(activity: ComponentActivity) {
                     Screen.Camera -> CameraScreen(activity)
                     Screen.Overlay -> OverlayScreen()
                     Screen.Location -> LocationScreen()
+                    Screen.Notifications -> NotificationsScreen()
                 }
             }
         }

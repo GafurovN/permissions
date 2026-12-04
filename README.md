@@ -15,6 +15,7 @@ PermissionsLab is a Jetpack Compose app with the package `uz.ttpu.permissionslab
 | 3. Camera | On API 30+, open Camera and capture the initial state. Deny once and capture the rationale, deny again and open App settings, then capture Settings. Grant Camera there, return to the app, and capture the granted state. |
 | 4. Overlay | Open **Display over other apps**, use the switch to open Settings, and enable the permission for Permissions Lab. Capture the enabled switch after returning. Repeat with the permission disabled. |
 | 5. One-time location | On API 30+, open Location and choose **Only this time**. Capture the resulting permission status. Put the app in the background and return after Android revokes the temporary grant, then capture **none**. |
+| 6. Notifications | On API 32, **Send test notification** posts directly when app notifications are enabled. On a fresh API 34 install, the same button requests permission and posts after the grant. On both versions, look in the notification shade. |
 
 ### One-time location
 
@@ -25,6 +26,7 @@ On the API 37 emulator, choosing **Only this time** gave the app `precise` locat
 - The debug APK built successfully. The standalone Kotlin model printed all four steps and reported “no dialog, denied immediately” for both requests after the second denial.
 - On API 37 the network label went from **Online** to **Offline** after disconnecting, then back to **Online** after reconnecting. The HTTPS probe returned HTTP 200 with `INTERNET` declared. Removing the permission made the probe report `SecurityException`. The final manifest includes the permission.
 - On API 37 the camera request showed the rationale after one denial and opened App Settings after two. Granting Camera in Settings updated the lab screen on return. The overlay switch showed the actual permission after enabling and disabling it in Settings.
+- On API 37 Android asked for notification permission and the app posted the test notification after the grant. The API 32 and API 34 comparison in the exercise table describes expected behavior. Only the API 37 emulator image was installed.
 - The camera states, App Settings, overlay switch states and one-time location states are saved in [screenshots](screenshots/).
 
 ## Part A · Theory answers
